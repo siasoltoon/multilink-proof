@@ -45,10 +45,10 @@ jobs:
           S3_PREFIX: MultiLink/proof
           S3_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
           S3_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
-          EXPOSE_PRESIGNED_URL: ${{ github.event.repository.private && 'true' || 'false' }}
+          EXPOSE_PRESIGNED_URL: "true"
         run: python scripts/proof.py
-      - name: Publish temporary URL for IDM test (private repositories only)
-        if: inputs.upload_to_s3 && github.event.repository.private
+      - name: Publish temporary URL for IDM test (public and private repositories)
+        if: inputs.upload_to_s3
         shell: bash
         run: |
           if [ ! -s proof-output/presigned-url.txt ]; then
@@ -58,20 +58,11 @@ jobs:
           {
             echo "## Temporary Fil One download link"
             echo
-            echo "Valid for **10 minutes**. This is a bearer URL; do not share it."
+            echo "Valid for **10 minutes**. This is a bearer URL. Because this repository is public, anyone who can view this run can copy the link and download the sample ZIP during its validity window."
             echo
             cat proof-output/presigned-url.txt
             echo
             echo "Copy it now and test with IDM. Re-run the workflow for a fresh link."
-          } >> "$GITHUB_STEP_SUMMARY"
-      - name: Explain public-repository protection
-        if: inputs.upload_to_s3 && !github.event.repository.private
-        run: |
-          {
-            echo "## Presigned URL security"
-            echo
-            echo "The URL was generated and tested by HTTP GET, but was not exposed because this repository is public."
-            echo "Make the repository private before requesting a URL for the IDM test."
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Upload proof report and ZIP
         if: always() && steps.create_zip.outcome == 'success'
