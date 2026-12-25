@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       upload_to_s3:
-        description: "Upload the generated harmless sample ZIP to Fil One S3"
+        description: "Upload sample ZIP and test a temporary download URL"
         required: true
         type: boolean
         default: false
@@ -35,18 +35,44 @@ jobs:
         run: python scripts/proof.py
         env:
           UPLOAD_TO_S3: "false"
-      - name: Upload and verify in Fil One
+      - name: Upload, round-trip, and test presigned download
         if: inputs.upload_to_s3
         env:
           UPLOAD_TO_S3: "true"
-          # Accept these non-secret settings from either Actions Secrets or Variables.
           S3_ENDPOINT_URL: ${{ secrets.S3_ENDPOINT_URL || vars.S3_ENDPOINT_URL }}
           S3_REGION: ${{ secrets.S3_REGION || vars.S3_REGION }}
           S3_BUCKET: ${{ secrets.S3_BUCKET || vars.S3_BUCKET }}
           S3_PREFIX: MultiLink/proof
           S3_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
           S3_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
+          EXPOSE_PRESIGNED_URL: ${{ github.event.repository.private && 'true' || 'false' }}
         run: python scripts/proof.py
+      - name: Publish temporary URL for IDM test (private repositories only)
+        if: inputs.upload_to_s3 && github.event.repository.private
+        shell: bash
+        run: |
+          if [ ! -s proof-output/presigned-url.txt ]; then
+            echo "Presigned URL was not generated." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          {
+            echo "## Temporary Fil One download link"
+            echo
+            echo "Valid for **10 minutes**. This is a bearer URL; do not share it."
+            echo
+            cat proof-output/presigned-url.txt
+            echo
+            echo "Copy it now and test with IDM. Re-run the workflow for a fresh link."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Explain public-repository protection
+        if: inputs.upload_to_s3 && !github.event.repository.private
+        run: |
+          {
+            echo "## Presigned URL security"
+            echo
+            echo "The URL was generated and tested by HTTP GET, but was not exposed because this repository is public."
+            echo "Make the repository private before requesting a URL for the IDM test."
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Upload proof report and ZIP
         if: always() && steps.create_zip.outcome == 'success'
         uses: actions/upload-artifact@v4
