@@ -1,23 +1,24 @@
 # MultiLink Proof
 
-A proof-of-concept that creates one ZIP from multiple **locally generated test files**, optionally uploads it to an S3-compatible Fil One bucket, and verifies the upload by downloading it back and comparing SHA-256.
+A proof-of-concept that creates a ZIP from harmless generated samples, uploads it to Fil One (S3-compatible), and verifies both the S3 round trip and a presigned HTTP download.
 
-> This repository is public. Never commit credentials, private URLs, presigned URLs, or real user files. Do not print secrets or signed URLs in Actions logs.
+> Make this repository **Private** before exposing a signed URL. A presigned URL is a bearer credential: anyone who obtains it can download the object until expiry. Never commit credentials, signed URLs, or real user files.
 
 ## What this proof checks
 
 1. Creates a ZIP containing three harmless text samples.
 2. Checks archive integrity and member count.
-3. Optionally uploads the ZIP to Fil One using its S3-compatible API.
-4. Checks remote object size.
-5. Downloads the object back inside the temporary runner and compares SHA-256.
-6. Publishes only the harmless ZIP and a report as a short-lived Actions artifact.
+3. Uploads the ZIP to Fil One.
+4. Checks remote size, downloads it through the S3 API, and compares SHA-256.
+5. Generates a GET presigned URL valid for 10 minutes.
+6. Downloads through that exact HTTP URL and checks status, size, and SHA-256.
+7. Displays the URL in the Actions run summary only when the repository is private.
 
-It does **not** fetch arbitrary URLs, act as a CDN, provide permanent hosting, generate presigned URLs, or integrate with URLDL. This proof uses generated test data only.
+The signed URL is never included in the JSON report, ZIP artifact, or console logs. In a public repository it is generated and tested internally but deliberately not exposed.
 
 ## GitHub configuration
 
-Add these repository **Actions variables**:
+Add these Actions **variables**:
 
 | Name | Example |
 |---|---|
@@ -25,7 +26,7 @@ Add these repository **Actions variables**:
 | `S3_REGION` | `eu-west-1` |
 | `S3_BUCKET` | your bucket name |
 
-Add these repository **Actions secrets**:
+Add these Actions **secrets**:
 
 | Name | Value |
 |---|---|
@@ -36,24 +37,22 @@ Use a bucket-restricted key with the minimum permissions required. Never place r
 
 ## Run
 
-1. Open **Actions** in this repository.
-2. Select **MultiLink ZIP and S3 Proof**.
-3. Select **Run workflow**.
-4. First run with `upload_to_s3=false` to validate ZIP generation only.
-5. After adding the variables and secrets, run again with `upload_to_s3=true`.
+1. Make this repository **Private** before exposing a signed URL.
+2. Open **Actions** and select **MultiLink ZIP and S3 Proof**.
+3. Select **Run workflow** and set `upload_to_s3=true`.
+4. Wait for the job to complete.
+5. In the run summary, copy the temporary URL and immediately test it with IDM. It expires after 10 minutes.
+6. If it expires, run the workflow again.
 
-The S3 run writes to:
+For a public repository, the workflow still performs the HTTP download verification but does not reveal the signed URL.
 
-`MultiLink/proof/multilink-proof-sample.zip`
+## Storage behavior and limits
 
-The object is not deleted automatically. Remove it manually from Fil One when no longer needed.
-
-## Important limits
-
+- Object key: `MultiLink/proof/multilink-proof-sample.zip`.
+- The object is not deleted automatically. Remove it manually from Fil One when no longer needed.
 - GitHub-hosted runners are temporary, not permanent web servers.
-- The Actions artifact expires after 7 days; the Fil One object remains until manually deleted or removed by a storage lifecycle policy.
-- No presigned URL is generated or exposed by this workflow.
-- Test only files you own or are authorized to distribute, and follow the destination service's terms.
+- The ZIP and JSON report artifact expires after 7 days.
+- This is a technical proof using generated sample data only. Test only files you own or are authorized to distribute, and follow the destination service's terms.
 
 ## Local run
 
@@ -62,4 +61,4 @@ python -m pip install -r requirements.txt
 python scripts/proof.py
 ```
 
-For a local S3 test, configure environment variables privately and set `UPLOAD_TO_S3=true`.
+For a local S3 test, configure environment variables privately and set `UPLOAD_TO_S3=true`. The URL is not exposed locally unless `EXPOSE_PRESIGNED_URL=true` is explicitly set.
