@@ -38,14 +38,16 @@ jobs:
         if: inputs.upload_to_s3
         env:
           UPLOAD_TO_S3: "true"
-          S3_ENDPOINT_URL: ${{ vars.S3_ENDPOINT_URL }}
-          S3_REGION: ${{ vars.S3_REGION }}
-          S3_BUCKET: ${{ vars.S3_BUCKET }}
+          # Accept these non-secret settings from either Actions Secrets or Variables.
+          S3_ENDPOINT_URL: ${{ secrets.S3_ENDPOINT_URL || vars.S3_ENDPOINT_URL }}
+          S3_REGION: ${{ secrets.S3_REGION || vars.S3_REGION }}
+          S3_BUCKET: ${{ secrets.S3_BUCKET || vars.S3_BUCKET }}
           S3_PREFIX: MultiLink/proof
           S3_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
           S3_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
         run: python scripts/proof.py
       - name: Upload proof report and ZIP
+        if: always() && steps.create_zip.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: multilink-proof-output
